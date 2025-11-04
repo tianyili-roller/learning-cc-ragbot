@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flow Diagram Viewer</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+        background-color: #f5f5f5;
+      }
+      .container {
+        background-color: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      h1 {
+        color: #333;
+      }
+      .mermaid {
+        background-color: white;
+        padding: 20px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>RAG System Flow Diagram</h1>
+      <div class="mermaid">
+        sequenceDiagram participant User participant Frontend as Frontend<br />(script.js)
+        participant API as FastAPI<br />(app.py) participant RAG as RAGSystem<br />(rag_system.py)
+        participant Session as SessionManager<br />(session_manager.py)
+        participant AI as AIGenerator<br />(ai_generator.py) participant Claude
+        as Claude API<br />(Anthropic) participant Tools as ToolManager<br />(search_tools.py)
+        participant Vector as VectorStore<br />(vector_store.py) participant
+        Chroma as ChromaDB<br />(Database) User->>Frontend: Types query & clicks
+        send Frontend->>Frontend: Show loading animation Frontend->>API: POST
+        /api/query<br />{query, session_id} API->>API: Create session if needed
+        API->>RAG: query(text, session_id) RAG->>Session:
+        get_conversation_history(session_id) Session-->>RAG: Previous 2
+        exchanges RAG->>AI: generate_response()<br />(query, history, tools)
+        Note over AI,Claude: First Claude API Call AI->>Claude:
+        messages.create()<br />(query + history + tool_definitions)
+        Claude-->>AI: tool_use response<br />{name: "search_course_content",<br />input:
+        {query: "..."}} Note over AI,Tools: Tool Execution Phase AI->>AI:
+        _handle_tool_execution() AI->>Tools:
+        execute_tool("search_course_content", query) Tools->>Vector:
+        search(query, course_name, lesson_number) Vector->>Vector: Embed query
+        with<br />SentenceTransformer Vector->>Chroma: query(embeddings,
+        n_results=5) Chroma-->>Vector: Top 5 chunks<br />(documents + metadata +
+        distances) Vector-->>Tools: SearchResults<br />(documents, metadata,
+        sources) Tools->>Tools: Format results with<br />course/lesson context
+        Tools->>Tools: Store sources in last_sources Tools-->>AI: Formatted
+        search results Note over AI,Claude: Second Claude API Call AI->>Claude:
+        messages.create()<br />(original_query + tool_results) Claude-->>AI:
+        Final answer text AI-->>RAG: Generated response RAG->>Tools:
+        get_last_sources() Tools-->>RAG: Sources array RAG->>Tools:
+        reset_sources() RAG->>Session: add_exchange(query, response)
+        Session->>Session: Store in history<br />(keep last 2 exchanges)
+        RAG-->>API: (answer, sources) API-->>Frontend: JSON response<br />{answer,
+        sources, session_id} Frontend->>Frontend: Remove loading animation
+        Frontend->>Frontend: marked.parse(answer)<br />(markdown to HTML)
+        Frontend->>User: Display answer + sources<br />(collapsible)
+      </div>
+    </div>
+
+    <script>
+      mermaid.initialize({ startOnLoad: true, theme: "default" });
+    </script>
+  </body>
+</html>
